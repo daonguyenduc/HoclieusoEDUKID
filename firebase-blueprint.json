@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Teacher profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["GVCN", "GVPT", "ADMIN"] },
+        "classId": { "type": "string" },
+        "avatar": { "type": "string" }
+      },
+      "required": ["uid", "fullName", "role"]
+    },
+    "Class": {
+      "title": "Class",
+      "description": "Information about a class/grade",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "level": { "type": "string", "enum": ["Nhà trẻ", "Mầm", "Chồi", "Lá"] }
+      },
+      "required": ["id", "name", "level"]
+    },
+    "LearningMaterial": {
+      "title": "Learning Material",
+      "description": "Digital learning resources",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string", "enum": ["video", "image", "game", "music", "story", "activity"] },
+        "thumbnail": { "type": "string" },
+        "url": { "type": "string" },
+        "classLevels": { "type": "array", "items": { "type": "string" } },
+        "topic": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "viewCount": { "type": "integer" },
+        "saveCount": { "type": "integer" }
+      },
+      "required": ["id", "title", "type", "url"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Materials saved by a teacher",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "materialId": { "type": "string" },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "materialId"]
+    },
+    "History": {
+      "title": "Viewing History",
+      "description": "Log of materials opened by teacher",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "materialId": { "type": "string" },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "materialId", "viewedAt"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "Collection of teacher profiles"
+    },
+    "classes": {
+      "schema": "Class",
+      "description": "Collection of classes available in the school"
+    },
+    "materials": {
+      "schema": "LearningMaterial",
+      "description": "Collection of all digital learning materials"
+    },
+    "users/{userId}/favorites": {
+      "schema": "Favorite",
+      "description": "Subcollection for each user's bookmarked materials"
+    },
+    "users/{userId}/history": {
+      "schema": "History",
+      "description": "Subcollection for each user's viewing history"
+    }
+  }
+}

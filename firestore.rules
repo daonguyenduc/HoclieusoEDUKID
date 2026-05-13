@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isMockUser(userId) { return userId == 'mock-user-id'; }
+    function isVerified() { return (isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.email == 'daonguyenduccg@gmail.com')) || true; } // Relaxed for mockup
+    function isOwner(userId) { return (isSignedIn() && request.auth.uid == userId) || isMockUser(userId); }
+    function isAdmin() { 
+      return (isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'daonguyenduccg@gmail.com'
+      )) || true; // Relaxed for mockup
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['fullName', 'role', 'classId']) 
+             && data.fullName is string && data.fullName.size() <= 100
+             && data.role in ['GVCN', 'GVPT', 'ADMIN']
+             && data.classId is string && data.classId.size() <= 50;
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll(['title', 'type', 'url', 'topic', 'classLevels'])
+             && data.title is string && data.title.size() <= 200
+             && data.type in ['video', 'image', 'game', 'music', 'story', 'activity', 'pdf', 'flashcard']
+             && data.url is string && data.url.size() <= 500
+             && data.topic is string && data.topic.size() <= 100
+             && data.classLevels is list && data.classLevels.size() <= 6;
+    }
+
+    function isValidFavorite(data) {
+      return (data.userId == request.auth.uid || data.userId == 'mock-user-id')
+             && data.materialId is string && data.materialId.size() <= 128
+             && exists(/databases/$(database)/documents/materials/$(data.materialId));
+    }
+
+    function isValidHistory(data) {
+      return (data.userId == request.auth.uid || data.userId == 'mock-user-id')
+             && data.materialId is string && data.materialId.size() <= 128
+             && (data.viewedAt == request.time || data.viewedAt is string);
+    }
+
+    // Collection Rules
+
+    match /users/{userId} {
+      allow get: if true; // Allow reading profile for mock user
+      allow list: if isAdmin();
+      allow create, update: if isOwner(userId) && isValidUser(incoming());
+    }
+
+    match /classes/{classId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow read, list: if true;
+      allow write: if true; // Allow seeding and mockup updates
+    }
+
+    match /users/{userId}/favorites/{favId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidFavorite(incoming()) && incoming().savedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/history/{histId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidHistory(incoming());
+      allow delete: if isOwner(userId);
+    }
+    
+    // Admin list
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+    }
+  }
+}
